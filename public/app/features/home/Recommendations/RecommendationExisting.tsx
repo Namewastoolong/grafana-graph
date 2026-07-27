@@ -11,8 +11,8 @@ import { type ExistingItem } from './types';
 import { useExistingSolutions } from './useExistingSolutions';
 
 interface RecommendationExistingProps {
-  /** Reports the solution the card displays — explicit pick or default — undefined until one settles. */
-  onSelectionChange?: (id: ExistingSolutionId | undefined) => void;
+  /** Selection the card displays: undefined while providers settle, null when none exists, else the id. */
+  onSelectionChange?: (id: ExistingSolutionId | null | undefined) => void;
 }
 
 export function RecommendationExisting({ onSelectionChange }: RecommendationExistingProps) {
@@ -22,10 +22,11 @@ export function RecommendationExisting({ onSelectionChange }: RecommendationExis
   const { value: resolution } = useSolutionState();
 
   // The effective selection (explicit pick ?? default) is computed before the early returns so
-  // the report effect runs unconditionally (Rules of Hooks). While loading/empty it is
-  // undefined and the parent shows the global list.
+  // the report effect runs unconditionally (Rules of Hooks). While loading it reports undefined
+  // (the parent holds the carousel skeleton); settled with no solution it reports null (the
+  // parent shows the global list).
   const selected: ExistingItem | undefined = solutions.find((item) => item.id === selectedId) ?? solutions[0];
-  const effectiveId = selected?.id;
+  const effectiveId = loading ? undefined : (selected?.id ?? null);
   // useLayoutEffect: the parent's carousel swap commits before paint, so the list never
   // flashes the global order once the default selection settles.
   useLayoutEffect(() => {

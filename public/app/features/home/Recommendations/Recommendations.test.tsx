@@ -19,7 +19,7 @@ import {
 } from './kubernetesData';
 import { useSolutionState } from './solutionState';
 import { type SolutionState } from './solutionsMatrix';
-import { fetchLogsActivity, fetchMetricsActivity } from './telemetryData';
+import { fetchLogsActivity, fetchMetricsActivity, type MetricsActivity } from './telemetryData';
 
 const mockGet = jest.fn();
 jest.mock('@grafana/runtime', () => ({
@@ -212,6 +212,28 @@ describe('Recommendations', () => {
       placement: 'card',
       solution: 'logs',
     });
+  });
+
+  it('holds the recommended column until the default solution settles, then paints its order', async () => {
+    setSolutionState({ metrics: 'active', logs: 'active', traces: 'active' }, { prometheus: prometheusDatasource });
+    let resolveMetrics!: (activity: MetricsActivity) => void;
+    mockFetchMetricsActivity.mockReturnValue(new Promise((resolve) => (resolveMetrics = resolve)));
+
+    render(<Recommendations />);
+
+    // While the metrics probe is pending the column holds a skeleton — never the global order
+    // that the settling default selection would immediately reorder.
+    await screen.findByTestId('recommended-card-skeleton');
+    expect(screen.queryByRole('region', { name: 'Recommended apps' })).not.toBeInTheDocument();
+
+    resolveMetrics({ series: 4, names: null, hosts: null, seriesSparkline: null, disk: null });
+
+    const region = await carouselRegion();
+    const titles = within(region)
+      .getAllByRole('heading', { level: 3, hidden: true })
+      .map((heading) => heading.textContent?.trim());
+    // The metrics view order — not the global matrix order, which leads with the service map.
+    expect(titles).toEqual(['Monitor your Kubernetes fleet', 'Explore your service map']);
   });
 
   it('shows a skeleton while the solution state is resolving', async () => {

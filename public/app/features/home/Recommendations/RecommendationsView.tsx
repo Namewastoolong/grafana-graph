@@ -1,5 +1,6 @@
 import { css, cx } from '@emotion/css';
 import { useEffect, useLayoutEffect, useState } from 'react';
+import Skeleton from 'react-loading-skeleton';
 
 import { type GrafanaTheme2 } from '@grafana/data';
 import { t, Trans } from '@grafana/i18n';
@@ -44,9 +45,11 @@ export function RecommendationsView({
   const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // The carousel follows the solution displayed on the left card (default selection included);
-  // undefined = no solution settled yet, so the global matrix order stands.
-  const [activeSolution, setActiveSolution] = useState<ExistingSolutionId>();
-  const items = activeSolution ? recommendationsBySolution[activeSolution] : recommendations;
+  // undefined = providers still settling (skeleton holds the column), null = settled with none
+  // (the global matrix order stands).
+  const [activeSolution, setActiveSolution] = useState<ExistingSolutionId | null>();
+  const selectionPending = activeSolution === undefined;
+  const items = activeSolution != null ? recommendationsBySolution[activeSolution] : recommendations;
 
   // A solution switch restarts the carousel: the point of the swap is the new leading card.
   useEffect(() => {
@@ -60,7 +63,7 @@ export function RecommendationsView({
   const showControls = items.length > 1;
 
   useEffect(() => {
-    if (collapsed || paused || !showControls) {
+    if (collapsed || paused || !showControls || selectionPending) {
       return;
     }
 
@@ -69,7 +72,7 @@ export function RecommendationsView({
     }, 5000);
 
     return () => clearTimeout(timeout);
-  }, [collapsed, paused, safeIndex, items.length, showControls]);
+  }, [collapsed, paused, safeIndex, items.length, showControls, selectionPending]);
 
   return (
     <div>
@@ -86,7 +89,7 @@ export function RecommendationsView({
                   key={recommendation.id}
                   recommendation={recommendation}
                   startingState={startingState}
-                  solution={activeSolution}
+                  solution={activeSolution ?? undefined}
                 />
               ))}
             </Stack>
@@ -127,94 +130,113 @@ export function RecommendationsView({
               )}
             </div>
 
-            {hasRecommendations && (
-              <div
-                className={cx(styles.card, styles.recommended)}
-                role="region"
-                aria-roledescription={t('home.recommendations.carousel-roledescription', 'carousel')}
-                aria-label={t('home.recommendations.carousel-label', 'Recommended apps')}
-              >
-                <Stack direction="row" justifyContent="space-between" alignItems="center" gap={2}>
-                  <Badge color="brand" icon="bolt" text={t('home.recommendations.recommended', 'Recommended')} />
+            {hasRecommendations &&
+              (selectionPending ? (
+                <RecommendedCardSkeleton />
+              ) : (
+                <div
+                  className={cx(styles.card, styles.recommended)}
+                  role="region"
+                  aria-roledescription={t('home.recommendations.carousel-roledescription', 'carousel')}
+                  aria-label={t('home.recommendations.carousel-label', 'Recommended apps')}
+                >
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" gap={2}>
+                    <Badge color="brand" icon="bolt" text={t('home.recommendations.recommended', 'Recommended')} />
 
-                  {showControls && (
-                    <Stack direction="row" alignItems="center" gap={1}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        fill="text"
-                        icon="angle-left"
-                        onClick={() => setIndex((safeIndex - 1 + items.length) % items.length)}
-                        aria-label={t('home.recommendations.previous', 'Previous')}
-                      />
-
-                      {items.map((_, i) =>
-                        i === safeIndex ? (
-                          <Button
-                            key={i}
-                            variant="secondary"
-                            size="sm"
-                            fill="solid"
-                            icon={paused ? 'play' : 'pause'}
-                            onClick={() => setPaused(!paused)}
-                            aria-label={
-                              paused
-                                ? t('home.recommendations.resume', 'Resume')
-                                : t('home.recommendations.pause', 'Pause')
-                            }
-                            data-paused={paused ? true : undefined}
-                            className={cx(styles.dot, styles.active)}
-                          />
-                        ) : (
-                          <Button
-                            key={i}
-                            variant="secondary"
-                            size="sm"
-                            fill="solid"
-                            onClick={() => setIndex(i)}
-                            aria-label={t('home.recommendations.go-to', 'Go to recommendation {{index}}', {
-                              index: i + 1,
-                            })}
-                            className={styles.dot}
-                          />
-                        )
-                      )}
-
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        fill="text"
-                        icon="angle-right"
-                        onClick={() => setIndex((safeIndex + 1) % items.length)}
-                        aria-label={t('home.recommendations.next', 'Next')}
-                      />
-                    </Stack>
-                  )}
-                </Stack>
-
-                <div className={styles.outer}>
-                  <div className={styles.inner} style={{ transform: `translateX(-${safeIndex * 100}%)` }}>
-                    {items.map((recommendation, i) => (
-                      <div
-                        key={recommendation.id}
-                        className={styles.item}
-                        aria-hidden={i !== safeIndex}
-                        {...(i !== safeIndex && { inert: '' })}
-                      >
-                        <RecommendationCard
-                          recommendation={recommendation}
-                          startingState={startingState}
-                          solution={activeSolution}
+                    {showControls && (
+                      <Stack direction="row" alignItems="center" gap={1}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          fill="text"
+                          icon="angle-left"
+                          onClick={() => setIndex((safeIndex - 1 + items.length) % items.length)}
+                          aria-label={t('home.recommendations.previous', 'Previous')}
                         />
-                      </div>
-                    ))}
+
+                        {items.map((_, i) =>
+                          i === safeIndex ? (
+                            <Button
+                              key={i}
+                              variant="secondary"
+                              size="sm"
+                              fill="solid"
+                              icon={paused ? 'play' : 'pause'}
+                              onClick={() => setPaused(!paused)}
+                              aria-label={
+                                paused
+                                  ? t('home.recommendations.resume', 'Resume')
+                                  : t('home.recommendations.pause', 'Pause')
+                              }
+                              data-paused={paused ? true : undefined}
+                              className={cx(styles.dot, styles.active)}
+                            />
+                          ) : (
+                            <Button
+                              key={i}
+                              variant="secondary"
+                              size="sm"
+                              fill="solid"
+                              onClick={() => setIndex(i)}
+                              aria-label={t('home.recommendations.go-to', 'Go to recommendation {{index}}', {
+                                index: i + 1,
+                              })}
+                              className={styles.dot}
+                            />
+                          )
+                        )}
+
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          fill="text"
+                          icon="angle-right"
+                          onClick={() => setIndex((safeIndex + 1) % items.length)}
+                          aria-label={t('home.recommendations.next', 'Next')}
+                        />
+                      </Stack>
+                    )}
+                  </Stack>
+
+                  <div className={styles.outer}>
+                    <div className={styles.inner} style={{ transform: `translateX(-${safeIndex * 100}%)` }}>
+                      {items.map((recommendation, i) => (
+                        <div
+                          key={recommendation.id}
+                          className={styles.item}
+                          aria-hidden={i !== safeIndex}
+                          {...(i !== safeIndex && { inert: '' })}
+                        >
+                          <RecommendationCard
+                            recommendation={recommendation}
+                            startingState={startingState}
+                            solution={activeSolution ?? undefined}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              ))}
           </Grid>
         </div>
       )}
+    </div>
+  );
+}
+
+// Mirrors the recommended-card shell while the default solution settles; the carousel must not
+// paint an order the settling selection would immediately reorder.
+function RecommendedCardSkeleton() {
+  const styles = useStyles2(getStyles);
+  return (
+    <div className={cx(styles.card, styles.recommended)} data-testid="recommended-card-skeleton">
+      <Stack direction="column" gap={2}>
+        <Skeleton width={120} height={22} />
+        <Skeleton width={240} height={30} />
+        <Skeleton height={20} />
+        <Skeleton width={170} height={32} />
+      </Stack>
     </div>
   );
 }

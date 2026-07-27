@@ -103,7 +103,7 @@ describe('useExistingSolutions', () => {
     expect(result.current.solutions).toEqual([kubernetesItem, metricsItem, logsItem, tracesItem]);
   });
 
-  it('renders a discovered solution immediately even if a provider still reports loading', () => {
+  it('keeps reporting loading until every provider settles so the default selection is final', () => {
     mockUseKubernetesSolution.mockReturnValue({ loading: true, item: null });
     mockUseTelemetrySolutions.mockReturnValue({
       metrics: settled(null),
@@ -113,6 +113,6 @@ describe('useExistingSolutions', () => {
 
     const { result } = renderHook(() => useExistingSolutions());
 
-    expect(result.current).toEqual({ loading: false, solutions: [logsItem] });
+    expect(result.current).toEqual({ loading: true, solutions: [logsItem] });
   });
 });
