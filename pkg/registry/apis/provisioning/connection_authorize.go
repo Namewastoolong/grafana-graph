@@ -69,7 +69,7 @@ func (c *connectionAuthorizeConnector) Connect(ctx context.Context, name string,
 		}
 
 		var req provisioning.ConnectionAuthorizeRequest
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, authorizeMaxBodySize)).Decode(&req); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, authorizeMaxBodySize)).Decode(&req); err != nil {
 			responder.Error(apierrors.NewBadRequest("invalid request body"))
 			return
 		}
@@ -132,10 +132,6 @@ func (c *connectionAuthorizeConnector) Connect(ctx context.Context, name string,
 			return
 		}
 
-		req.TypeMeta = metav1.TypeMeta{
-			APIVersion: provisioning.APIVERSION,
-			Kind:       "ConnectionAuthorizeRequest",
-		}
 		req.Spec.Code = ""
 		req.Status.Authorized = true
 		responder.Object(http.StatusOK, &req)

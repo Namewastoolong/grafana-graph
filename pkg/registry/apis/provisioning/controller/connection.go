@@ -313,8 +313,8 @@ func (cc *ConnectionController) process(ctx context.Context, item *connectionQue
 				"path":  "/status/token",
 				"value": provisioning.TokenStatus{LastUpdated: time.Now().UnixMilli()},
 			})
+			conn.Secure.Token = common.InlineSecureValue{Create: token}
 		}
-		conn.Secure.Token = common.InlineSecureValue{Create: token}
 	}
 
 	// Handle health checks using the health checker

@@ -121,7 +121,7 @@ const injectedRtkApi = api
         invalidatesTags: ['Connection'],
       }),
       createConnectionAuthorize: build.mutation<CreateConnectionAuthorizeApiResponse, CreateConnectionAuthorizeApiArg>({
-        query: (queryArg) => ({ url: `/connections/${queryArg.name}/authorize`, method: 'POST' }),
+        query: (queryArg) => ({ url: `/connections/${queryArg.name}/authorize`, method: 'POST', body: queryArg.body }),
         invalidatesTags: ['Connection'],
       }),
       getConnectionRepositories: build.query<GetConnectionRepositoriesApiResponse, GetConnectionRepositoriesApiArg>({
@@ -731,6 +731,15 @@ export type CreateConnectionAuthorizeApiResponse = /** status 200 OK */ Connecti
 export type CreateConnectionAuthorizeApiArg = {
   /** name of the ConnectionAuthorizeRequest */
   name: string;
+  body: {
+    /** APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources */
+    apiVersion?: string;
+    /** Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds */
+    kind?: string;
+    metadata?: any;
+    spec: any;
+    status?: any;
+  };
 };
 export type GetConnectionRepositoriesApiResponse = /** status 200 OK */ {
   /** APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources */

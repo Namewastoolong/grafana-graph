@@ -47,9 +47,14 @@ func NewConnection(provider Provider, secrets ConnectionSecrets) Connection {
 func (c *Connection) Test(ctx context.Context) (*provisioning.TestResults, error) {
 	token, err := parseToken(c.secrets.Token)
 	if err != nil || token.AccessToken == "" {
-		// A connection without a token has not completed authorization yet; there is
-		// nothing to verify against the provider, so it is NOT treated as a failure.
-		return connection.SuccessTestResults(), nil
+		return connection.FailedTestResults(
+			http.StatusUnauthorized,
+			[]provisioning.ErrorDetails{{
+				Type:   metav1.CauseTypeFieldValueRequired,
+				Field:  field.NewPath("secure", "token").String(),
+				Detail: "the connection has not been authorized yet",
+			}},
+		), nil
 	}
 
 	if _, err := c.provider.ListRepositories(ctx, token.AccessToken); err != nil {
